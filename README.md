@@ -36,7 +36,7 @@ Jede Familie nutzt dieselbe Adresse mit **eigenem** OneDrive-Ordner. Voraussetzu
 ## Einrichtung
 
 1. **GitHub Pages:** Settings → Pages → Branch `main`, Ordner `/ (root)`.
-2. **Azure-App:** Die Client-ID steht in `sync.js` (`CLIENT_ID`). In der App-Registrierung müssen stehen:
+2. **Azure-App:** Die Registrierung liegt in einem eigenen Verzeichnis (nicht bei einer Firma). Die Client-ID steht in `sync.js` (`CLIENT_ID`). In der App-Registrierung müssen stehen:
    - Plattform „Single-Page-Anwendung" mit der Umleitungs-URI `https://mmikulik1969.github.io/Familienkueche/`
    - Kontotypen: nur persönliche Microsoft-Konten (die App meldet sich über den Endpunkt `consumers` an)
    - API-Berechtigungen (delegiert, Microsoft Graph): `User.Read`, `Files.ReadWrite.All`

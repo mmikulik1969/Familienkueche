@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION='2026-12-30 q';
+const APP_VERSION='2026-12-31 r';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -1093,6 +1093,7 @@ function loginGate(err){
     <li><b>Vorrat und Einkauf</b><span>die Liste enthält nur, was fehlt, und lässt sich per WhatsApp senden</span></li>
     <li><b>Gemeinsam</b><span>alle sehen denselben Stand, auch unterwegs</span></li>
   </ul>
+  ${Cloud.loc()?`<div class="hint"><b>Bitte einmal neu anmelden.</b> Die Anmeldung der App wurde erneuert. Eure Daten, der Familienordner und der Einladungslink bleiben unverändert.</div>`:''}
   <div class="card" style="padding:16px"><h3 style="margin-bottom:8px">So startet ihr</h3>
     <ol class="steps small"><li>Mit einem privaten Microsoft-Konto anmelden.</li><li>Eine Person legt den Familienordner an und schickt den Einladungslink.</li><li>Alle anderen melden sich an und fügen den Link ein.</li></ol>
     <button class="btn" data-act="login">Mit Microsoft anmelden</button>${err?gateErr(err):''}</div>

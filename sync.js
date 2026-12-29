@@ -2,7 +2,7 @@
 /* Anmeldung (Microsoft) und Speicherung (OneDrive über Microsoft Graph).
    Alle Daten liegen im Ordner "Familienkueche" im OneDrive: daten.json plus Fotos. */
 const Cloud=(()=>{
-  const CLIENT_ID='790ddaaf-0084-46da-b5af-a87bfa398e64';
+  const CLIENT_ID='0f72354b-a815-4a01-b2f7-1e50484979e0';
   const SCOPES=['Files.ReadWrite.All','User.Read'];
   const GRAPH='https://graph.microsoft.com/v1.0';
   const LOC_KEY='fk.loc';
