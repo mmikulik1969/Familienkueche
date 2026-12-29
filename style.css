@@ -226,3 +226,12 @@ ul.deals li{margin-bottom:6px;overflow-wrap:anywhere}
 .km-li .box{flex:none;width:26px;height:26px;border-radius:7px;border:2px solid var(--muted);display:grid;place-items:center}
 .km-li.done{color:var(--muted);text-decoration:line-through}
 .km-li.done .box{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+#print{display:none}
+@media print{
+  html,body{background:#fff!important;color:#000!important}
+  body{padding:0!important}
+  body.printing>*:not(#print){display:none!important}
+  body.printing #print{display:block}
+  @page{margin:16mm}
+}

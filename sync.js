@@ -173,5 +173,18 @@ const Cloud=(()=>{
     return out.join('\n');
   }
 
-  return {diagnose,redirectUri,init,login,logout,account:()=>account,loc:()=>loc,createFolder,createLink,join,meta,readData,writeData,putFile,photoUrl,delFile};
+  /* Beliebige Textdateien im Ordner (Sicherungen) */
+  async function listNames(prefix){await list();return [...files.keys()].filter(n=>n.startsWith(prefix))}
+  async function readFile(name){
+    const r0=await ref(name); if(!r0)throw new Error('Datei nicht gefunden');
+    const r=await gx(cont(r0)); if(!r.ok)throw await fail(r);
+    return r.text();
+  }
+  async function writeFile(name,text){
+    const r0=await ref(name,true);
+    const r=await gx(cont(r0),{method:'PUT',headers:{'Content-Type':'application/json'},body:text});
+    if(!r.ok)throw await fail(r);
+  }
+
+  return {listNames,readFile,writeFile,diagnose,redirectUri,init,login,logout,account:()=>account,loc:()=>loc,createFolder,createLink,join,meta,readData,writeData,putFile,photoUrl,delFile};
 })();

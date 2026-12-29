@@ -19,6 +19,9 @@ Adresse: https://mmikulik1969.github.io/Familienkueche/
 Im Plan melden sich Familienmitglieder für den Abend an oder ab; daraus ergibt sich die Personenzahl der geplanten Gerichte (von Hand überschreibbar).
 Im Plan schlägt „Wochenplan vorschlagen" die freien Abende der Woche vor (Vorrat, Abstand zum letzten Kochen, Abwechslung; rechnet lokal, ohne Claude).
 Im Rezept startet „Kochen" den Kochmodus: große Schritte, Zutaten für die gewählte Personenzahl, Timer aus den Zeitangaben, Bildschirm bleibt an (Wake Lock, wo der Browser es erlaubt).
+Sicherung: Einmal pro Woche legt die App automatisch eine Kopie der Daten als `sicherung-JJJJ-MM-TT.json` im OneDrive-Ordner ab (die letzten 14),
+unter ⋮ → „Sicherungen" lassen sich Kopien ansehen, speichern und wiederherstellen (vorher wird der jetzige Stand gesichert). Fotos sind nicht in der JSON-Datei, sie liegen als eigene Dateien im Ordner.
+Teilen und Drucken: Ein Rezept lässt sich als Text senden oder drucken/als PDF speichern. Das „Rezeptbuch" (Rezepte-Reiter) erzeugt aus einer Auswahl ein Druckdokument mit Deckblatt und Inhaltsverzeichnis, eine eigenständige HTML-Datei oder einen Text.
 Der Reiter „Verlauf" zeigt vergangene Mahlzeiten aus dem Plan (mit Suche, Zeitraum, Häufigkeit und „Länger nicht gekocht").
 Es gibt keinen eigenen Server. Die Daten liegen in OneDrive im Ordner `Familienkueche`
 (`daten.json` und `foto-*.jpg`).

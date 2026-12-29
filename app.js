@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION='2026-12-29 o';
+const APP_VERSION='2026-12-30 p';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -162,7 +162,7 @@ async function doPush(){
 }
 function startSync(){
   const tick=()=>queue(()=>isDirty()?doPush().then(doPull):doPull());
-  tick(); setInterval(tick,20000);
+  tick().then(()=>{if(Sync.base)setTimeout(autoBackup,4000)}); setInterval(tick,20000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
   window.addEventListener('online',tick);
 }
@@ -294,7 +294,7 @@ function covOf(r){const t=r.ing.length,h=r.ing.filter(g=>{const p=findPantry(g.n
 function recView(){
   const tags=[...new Set(S.recipes.flatMap(r=>r.tags))].sort();
   return `<div class="section-h"><h2>Rezepte (${S.recipes.length})</h2><button class="btn sm" data-act="newRecipe">+ Rezept</button></div>
-  <div class="acts" style="margin:0 0 10px"><button class="btn sm quiet" data-act="fromPantry">Was kochen wir? Aus dem Vorrat</button></div>
+  <div class="acts" style="margin:0 0 10px"><button class="btn sm quiet" data-act="fromPantry">Was kochen wir? Aus dem Vorrat</button> <button class="btn sm quiet" data-act="book">Rezeptbuch</button></div>
   <input type="search" id="q" placeholder="Rezept oder Zutat suchen" value="${esc(UI.q)}" aria-label="Suchen">
   <div class="chips">${tags.map(t=>`<button class="chip${UI.tag===t?' on':''}" data-act="tag" data-id="${esc(t)}">${esc(t)}</button>`).join('')}</div>
   <div id="rlist">${recList()}</div>`;
@@ -403,7 +403,8 @@ function detailSheet(){
     const pill=p?(p.level===2?'<span class="pill good">da</span>':p.level===1?'<span class="pill warm">wenig</span>':'<span class="pill bad">leer</span>'):'<span class="pill bad">fehlt</span>';
     return `<li><span class="a">${fmtAmt(a,u)}</span><span class="t">${esc(g.name)}</span>${pill}</li>`}).join('')}</ul>
   ${r.steps.length?`<h3 style="margin-top:16px">Zubereitung</h3><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:''}
-  <div class="acts"><button class="btn" data-act="kmStart">Kochen</button><button class="btn quiet" data-act="planThis">Einplanen</button><button class="btn quiet" data-act="cooked">Gekocht</button><button class="btn ghost" data-act="editRecipe">Bearbeiten</button></div>`;
+  <div class="acts"><button class="btn" data-act="kmStart">Kochen</button><button class="btn quiet" data-act="planThis">Einplanen</button><button class="btn quiet" data-act="cooked">Gekocht</button><button class="btn ghost" data-act="editRecipe">Bearbeiten</button></div>
+  <div class="acts" style="margin-top:8px"><button class="btn quiet sm" data-act="rShare">Teilen</button><button class="btn quiet sm" data-act="rPrint">Drucken / PDF</button></div>`;
   sheet(body,r.title);
 }
 function planSheet(date,rid,persons){
@@ -485,7 +486,7 @@ function settingsSheet(link){
   <p class="small muted">Für Foto-Auslesen, Rezeptsuche im Netz und Vorschläge. Der Schlüssel bleibt nur auf diesem Gerät.</p>
   ${AI.has()?`<p class="small">Schlüssel gespeichert (endet auf …${esc(AI.get().slice(-4))}).</p><div class="acts"><button class="btn quiet sm" data-act="testKey">Testen</button><button class="btn danger sm" data-act="delKey">Entfernen</button></div>`
     :`<input type="password" id="akey" placeholder="sk-ant-…" autocomplete="off" aria-label="Claude-Schlüssel"><div class="acts"><button class="btn quiet sm" data-act="saveKey">Speichern</button><button class="btn ghost sm" data-act="keyHelp">Wo bekomme ich den?</button></div>`}
-  <div class="acts" style="margin-top:24px"><button class="btn danger" data-act="logout">Abmelden</button><button class="btn ghost" data-act="syncNow">Jetzt abgleichen</button><button class="btn ghost" data-act="diag">Verbindung prüfen</button><button class="btn ghost" data-act="update">App aktualisieren</button></div>
+  <div class="acts" style="margin-top:24px"><button class="btn danger" data-act="logout">Abmelden</button><button class="btn ghost" data-act="syncNow">Jetzt abgleichen</button><button class="btn ghost" data-act="diag">Verbindung prüfen</button><button class="btn ghost" data-act="update">App aktualisieren</button><button class="btn ghost" data-act="backups">Sicherungen</button></div>
   <p class="small muted">Version ${APP_VERSION}</p>`,'Einstellungen');
 }
 function importSheet(){
@@ -559,20 +560,25 @@ function shopText(){
   }
   return t.trim();
 }
+let SHARE_SUBJ='Einkaufsliste';
 function setShareLinks(){
   const t=encodeURIComponent($('#stxt').value);
   $('#sh-wa').href='https://wa.me/?text='+t;
-  $('#sh-mail').href='mailto:?subject='+encodeURIComponent('Einkaufsliste')+'&body='+t;
+  $('#sh-mail').href='mailto:?subject='+encodeURIComponent(SHARE_SUBJ)+'&body='+t;
   $('#sh-sms').href='sms:?&body='+t;
 }
-function shareSheet(){
-  const t=shopText(); if(!t){toast('Es gibt nichts zu senden.');return}
-  sheet(`<p class="muted small" style="margin-top:0">Nur Artikel, die noch nicht abgehakt sind. Du kannst den Text vor dem Senden ändern.</p>
+function shareText(t,subject,title,hint){
+  SHARE_SUBJ=subject;
+  sheet(`<p class="muted small" style="margin-top:0">${esc(hint)}</p>
   <textarea id="stxt" style="min-height:230px">${esc(t)}</textarea>
   <div class="share-btns">${navigator.share?'<button class="btn" data-act="nativeShare">Teilen …</button>':''}
   <a class="btn" id="sh-wa" target="_blank" rel="noopener">WhatsApp</a><a class="btn quiet" id="sh-mail">E-Mail</a><a class="btn quiet" id="sh-sms">SMS</a>
-  <button class="btn ghost" data-act="copyList">Kopieren</button></div>`,'Einkaufsliste senden');
+  <button class="btn ghost" data-act="copyList">Kopieren</button></div>`,title);
   setShareLinks();
+}
+function shareSheet(){
+  const t=shopText(); if(!t){toast('Es gibt nichts zu senden.');return}
+  shareText(t,'Einkaufsliste','Einkaufsliste senden','Nur Artikel, die noch nicht abgehakt sind. Du kannst den Text vor dem Senden ändern.');
 }
 
 /* ---------- Wochenplan-Vorschlag ---------- */
@@ -906,6 +912,125 @@ async function balanceSheet(){
   }catch(e){closeSheet();toast(aiError(e))}
 }
 
+/* ---------- Sicherung der Daten ---------- */
+const BK_RE=/^sicherung-(\d{4}-\d{2}-\d{2})(-vorher)?\.json$/;
+const hasData=s=>!!(s.recipes.length||s.pantry.length||s.plan.length);
+let BK=null;
+async function makeBackup(tag=''){
+  if(!hasData(S))return false;
+  await Cloud.writeFile(`sicherung-${TODAY}${tag}.json`,JSON.stringify({v:1,saved:new Date().toISOString(),app:APP_VERSION,state:S}));
+  try{localStorage.setItem('fk.lastbackup',TODAY)}catch(e){}
+  const names=(await Cloud.listNames('sicherung-')).filter(n=>BK_RE.test(n)).sort().reverse();
+  for(const n of names.slice(14))await Cloud.delFile(n);
+  return true;
+}
+async function autoBackup(){
+  try{
+    const lim=iso(addDays(NOW,-6)); if((localStorage.getItem('fk.lastbackup')||'')>=lim)return;
+    const names=(await Cloud.listNames('sicherung-')).filter(n=>/^sicherung-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort();
+    const last=names.length?names[names.length-1].slice(10,20):'';
+    if(last>=lim&&last){try{localStorage.setItem('fk.lastbackup',last)}catch(e){}return}
+    if(await makeBackup())toast('Wöchentliche Sicherung erstellt.');
+  }catch(e){}
+}
+async function backupSheet(){
+  sheet('<p class="muted">Lädt Sicherungen …</p>','Sicherungen');
+  try{
+    const names=(await Cloud.listNames('sicherung-')).filter(n=>BK_RE.test(n)).sort().reverse();
+    sheet(`<p class="muted small" style="margin-top:0">Die App sichert die Daten einmal pro Woche als Datei im OneDrive-Ordner „Familienkueche" (die letzten 14 Kopien). Fotos liegen ohnehin als eigene Dateien dort. Zusätzlich hebt OneDrive frühere Fassungen auf.</p>
+    <div class="acts" style="margin:0 0 10px"><button class="btn" data-act="bkNow">Jetzt sichern</button></div>
+    ${names.length?`<div class="card">${names.map(n=>{const m=n.match(BK_RE);return `<button class="line" data-act="bkOpen" data-id="${esc(n)}"><span class="l-main"><b>${fmtDay(parseIso(m[1]))} ${m[1].slice(0,4)}</b>${m[2]?'<span class="l-sub">vor einer Wiederherstellung</span>':''}</span><span class="small muted">Ansehen ›</span></button>`}).join('')}</div>`:'<div class="empty">Noch keine Sicherung vorhanden.</div>'}`,'Sicherungen');
+  }catch(e){closeSheet();toast('Die Sicherungen konnten nicht geladen werden.')}
+}
+function bkDetail(confirm){
+  const s=BK.data, m=BK.name.match(BK_RE), past=s.plan.filter(e=>e.date<TODAY).length;
+  sheet(`<p style="margin-top:0">Sicherung vom <b>${fmtDay(parseIso(m[1]))} ${m[1].slice(0,4)}</b></p>
+  <ul class="small" style="margin:0 0 12px;padding-left:1.1rem"><li>${s.recipes.length} Rezepte</li><li>${s.pantry.length} Vorratsartikel</li><li>${s.plan.length} geplante Mahlzeiten (${past} davon im Verlauf)</li><li>${s.members.length} Familienmitglieder</li></ul>
+  ${confirm?`<div class="hint"><b>Wirklich wiederherstellen?</b> Der jetzige Stand wird ersetzt. Vorher legt die App ihn als eigene Sicherung ab.</div>
+    <div class="acts"><button class="btn" data-act="bkRestore">Ja, wiederherstellen</button><button class="btn ghost" data-act="bkOpen" data-id="${esc(BK.name)}">Abbrechen</button></div>`
+  :`<div class="acts"><button class="btn" data-act="bkAsk">Wiederherstellen</button><button class="btn quiet" data-act="bkDownload">Als Datei speichern</button><button class="btn ghost" data-act="backups">Zurück</button></div>`}`,'Sicherung');
+}
+function downloadText(name,text,type='application/json'){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------- Rezepte teilen und drucken ---------- */
+const PR_CSS=`.pr{font-family:Georgia,'Times New Roman',serif;color:#000;background:#fff;line-height:1.45;font-size:11.5pt}
+.pr *{box-sizing:border-box}
+.pr h1{font-size:32pt;margin:24mm 0 4mm;text-align:center}
+.pr .pr-sub{text-align:center;color:#444;margin:0 0 12mm}
+.pr .pr-cover,.pr .pr-toc{break-after:page}
+.pr .pr-toc h2{font-size:18pt;margin:0 0 6mm}
+.pr .pr-toc ol{columns:2;column-gap:10mm;padding-left:1.2em;margin:0}
+.pr .pr-toc li{margin:0 0 2mm;break-inside:avoid}
+.pr .pr-recipe{break-before:page}
+.pr .pr-recipe:first-child{break-before:auto}
+.pr h2{font-size:20pt;margin:0 0 2mm}
+.pr h3{font-size:11.5pt;text-transform:uppercase;letter-spacing:.06em;margin:0 0 2mm;border-bottom:1px solid #999;padding-bottom:1mm}
+.pr .pr-meta{color:#444;margin-bottom:5mm;font-size:10.5pt}
+.pr .pr-photos{display:flex;gap:4mm;margin-bottom:5mm}
+.pr .pr-photos img{max-height:70mm;max-width:100%;object-fit:contain;border:1px solid #ccc}
+.pr .pr-cols{display:grid;grid-template-columns:5fr 7fr;gap:8mm}
+.pr ul{list-style:none;padding:0;margin:0}.pr li{margin:0 0 1.6mm}
+.pr ol{padding-left:1.3em;margin:0}.pr ol li{margin-bottom:2.5mm}
+.pr .pr-muted{color:#666}
+@media (max-width:600px){.pr .pr-cols{grid-template-columns:1fr}}`;
+{const st=document.createElement('style');st.textContent=PR_CSS;document.head.appendChild(st)}
+function recipeText(r){
+  const l=[r.title,`${r.servings} Portionen${r.source?' · Quelle: '+r.source:''}`];
+  if(r.tags.length)l.push(r.tags.join(', '));
+  l.push('','Zutaten',...r.ing.map(g=>'• '+lineStr(g)));
+  if(r.steps.length)l.push('','Zubereitung',...r.steps.map((s,i)=>`${i+1}. ${s}`));
+  return l.join('\n');
+}
+async function dataUrl(u){const b=await (await fetch(u)).blob();return new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)})}
+async function photoSrcs(r,asData){
+  const out=[];
+  for(const p of r.photos||[]){try{const u=await Cloud.photoUrl(p.name);out.push(asData?await dataUrl(u):u)}catch(e){}}
+  return out;
+}
+function recipeHtml(r,ph){
+  return `<section class="pr-recipe"><h2>${esc(r.title)}</h2><div class="pr-meta">${r.servings} Portionen${r.tags.length?' · '+esc(r.tags.join(', ')):''}${r.source?'<br>Quelle: '+esc(r.source):''}</div>
+  ${ph.length?`<div class="pr-photos">${ph.map(s=>`<img src="${s}" alt="">`).join('')}</div>`:''}
+  <div class="pr-cols"><div><h3>Zutaten</h3><ul>${r.ing.map(g=>`<li>${esc(lineStr(g))}</li>`).join('')}</ul></div>
+  <div><h3>Zubereitung</h3>${r.steps.length?`<ol>${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:'<p class="pr-muted">Keine Schritte gespeichert.</p>'}</div></div></section>`;
+}
+async function bookHtml(rs,title,opt){
+  let h='';
+  if(opt.cover)h+=`<section class="pr-cover"><h1>${esc(title)}</h1><p class="pr-sub">${rs.length} Rezepte · Stand ${NOW.toLocaleDateString('de-AT',{day:'numeric',month:'long',year:'numeric'})}</p></section>
+    <section class="pr-toc"><h2>Inhalt</h2><ol>${rs.map(r=>`<li>${esc(r.title)}</li>`).join('')}</ol></section>`;
+  for(const r of rs)h+=recipeHtml(r,opt.photos?await photoSrcs(r,opt.asData):[]);
+  return h;
+}
+async function printRecipes(rs,title,opt){
+  toast('Bereitet den Druck vor …');
+  try{
+    $('#print').innerHTML=await bookHtml(rs,title,{...opt,asData:false});
+    await Promise.all([...$('#print').querySelectorAll('img')].map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r})));
+    document.body.classList.add('printing');
+    window.addEventListener('afterprint',()=>{document.body.classList.remove('printing');$('#print').innerHTML=''},{once:true});
+    window.print();
+  }catch(e){document.body.classList.remove('printing');toast('Das Drucken hat nicht geklappt.')}
+}
+let BOOK={sel:new Set(),title:'Unser Rezeptbuch',photos:false};
+const bookRecipes=()=>S.recipes.filter(r=>BOOK.sel.has(r.id)).sort((a,b)=>a.title.localeCompare(b.title,'de'));
+function bookSheet(){
+  if(!S.recipes.length){toast('Lege zuerst ein Rezept an.');return}
+  if(!BOOK.sel.size)S.recipes.forEach(r=>BOOK.sel.add(r.id));
+  sheet(`<label class="f" for="bt" style="margin-top:0">Titel</label><input type="text" id="bt" value="${esc(BOOK.title)}">
+  <div class="acts" style="margin:12px 0 8px;align-items:center"><button class="btn sm quiet" data-act="bookAll">Alle</button><button class="btn sm quiet" data-act="bookNone">Keine</button><span class="small muted" id="bcount"></span></div>
+  <div class="pick" id="blist"></div>
+  <label class="chk"><input type="checkbox" id="bphotos"${BOOK.photos?' checked':''}> Fotos mitnehmen</label>
+  <div class="acts"><button class="btn" data-act="bookPrint">Drucken oder als PDF</button><button class="btn quiet" data-act="bookHtml">Als Datei speichern</button><button class="btn quiet" data-act="bookShare">Als Text senden</button></div>`,'Rezeptbuch');
+  paintBook();
+}
+function paintBook(){
+  const rs=[...S.recipes].sort((a,b)=>a.title.localeCompare(b.title,'de'));
+  $('#blist').innerHTML=rs.map(r=>`<button class="pick-row${BOOK.sel.has(r.id)?' on':''}" data-act="bookTog" data-id="${r.id}"><span class="pt">${esc(r.title)}</span><span class="ps">${r.ing.length} Zutaten${r.tags.length?' · '+esc(r.tags.slice(0,2).join(', ')):''}</span><span class="pc" aria-hidden="true">${BOOK.sel.has(r.id)?'✓':''}</span></button>`).join('');
+  $('#bcount').textContent=BOOK.sel.size+' von '+rs.length+' gewählt';
+}
+function readBook(){BOOK.title=($('#bt')?.value||'').trim()||'Unser Rezeptbuch';BOOK.photos=!!$('#bphotos')?.checked;return bookRecipes()}
+
 /* ---------- Anmeldung und Start ---------- */
 function gate(html){
   $('#tabnav').hidden=true; $('#gear').hidden=true; setSync('',false);
@@ -980,6 +1105,29 @@ document.addEventListener('click',async e=>{
     case 'close':closeSheet();break;
     case 'week':UI.week+=d;render();break;
     case 'hrange':UI.hrange=d;render();break;
+    case 'backups':backupSheet();break;
+    case 'bkNow':{t.disabled=true;t.textContent='Sichert …';try{if(await makeBackup())toast('Sicherung erstellt.');else toast('Es gibt noch nichts zu sichern.')}catch(x){toast('Die Sicherung hat nicht geklappt.')}backupSheet();break}
+    case 'bkOpen':{sheet('<p class="muted">Lädt …</p>','Sicherung');try{const txt=await Cloud.readFile(id),j=JSON.parse(txt);BK={name:id,data:normalize(j.state),raw:txt};bkDetail(false)}catch(x){toast('Die Sicherung konnte nicht gelesen werden.');backupSheet()}break}
+    case 'bkAsk':bkDetail(true);break;
+    case 'bkDownload':downloadText(BK.name,BK.raw);break;
+    case 'bkRestore':{t.disabled=true;t.textContent='Stellt wieder her …';
+      try{await makeBackup('-vorher')}catch(x){toast('Die Sicherung des jetzigen Stands ist fehlgeschlagen. Es wurde nichts geändert.');backupSheet();break}
+      S=clone(BK.data);closeSheet();commit();toast('Die Sicherung wurde wiederhergestellt.');break}
+    case 'rShare':{const r=rec(D.rid);shareText(recipeText(r),r.title,'Rezept senden','Das Rezept als Text. Du kannst ihn vor dem Senden ändern.');break}
+    case 'rPrint':{const r=rec(D.rid);printRecipes([r],r.title,{cover:false,photos:true});break}
+    case 'book':bookSheet();break;
+    case 'bookTog':BOOK.sel.has(id)?BOOK.sel.delete(id):BOOK.sel.add(id);paintBook();break;
+    case 'bookAll':S.recipes.forEach(r=>BOOK.sel.add(r.id));paintBook();break;
+    case 'bookNone':BOOK.sel.clear();paintBook();break;
+    case 'bookPrint':{const rs=readBook();if(!rs.length){toast('Bitte mindestens ein Rezept wählen.');break}printRecipes(rs,BOOK.title,{cover:true,photos:BOOK.photos});break}
+    case 'bookShare':{const rs=readBook();if(!rs.length){toast('Bitte mindestens ein Rezept wählen.');break}
+      shareText(rs.map(recipeText).join('\n\n──────────\n\n'),BOOK.title,'Rezepte senden','Alle gewählten Rezepte als Text. Bei vielen Rezepten ist „Als Datei speichern" besser geeignet.');break}
+    case 'bookHtml':{const rs=readBook();if(!rs.length){toast('Bitte mindestens ein Rezept wählen.');break}
+      t.disabled=true;toast('Erstellt die Datei …');
+      try{const body=await bookHtml(rs,BOOK.title,{cover:true,photos:BOOK.photos,asData:true});
+        downloadText('rezeptbuch.html',`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(BOOK.title)}</title><style>${PR_CSS}body{margin:0 auto;padding:16px;max-width:820px}@media print{.pr-noprint{display:none}body{padding:0;max-width:none}}</style></head><body class="pr"><p class="pr-noprint"><button onclick="window.print()">Drucken oder als PDF speichern</button></p>${body}</body></html>`,'text/html');
+        toast('Datei gespeichert.')}catch(x){toast('Die Datei konnte nicht erstellt werden.')}
+      t.disabled=false;break}
     case 'propose':proposeWeek();break;
     case 'propTog':PROP[+id].on=!PROP[+id].on;proposalSheet();break;
     case 'propSwap':{const p=PROP[+id],o=PROP.filter((_,j)=>j!==+id),r=pickFor(p.date,o,p.tried,PSEED+1+(+id));
@@ -1025,7 +1173,7 @@ document.addEventListener('click',async e=>{
       },()=>{t.disabled=false;t.textContent='Meinen Standort verwenden';toast('Der Standort wurde nicht freigegeben. Gib stattdessen PLZ oder Ort ein.')},{timeout:12000,maximumAge:600000});
       break}
     case 'copyList':copyText($('#stxt'),'Liste kopiert.');break;
-    case 'nativeShare':navigator.share({title:'Einkaufsliste',text:$('#stxt').value}).catch(()=>{});break;
+    case 'nativeShare':navigator.share({title:SHARE_SUBJ,text:$('#stxt').value}).catch(()=>{});break;
     case 'backfill':if(!S.recipes.length){toast('Lege zuerst ein Rezept an.');break}planSheet(iso(addDays(NOW,-1)),null);break;
     case 'again':planSheet(TODAY,id,+t.dataset.p||S.household);break;
     case 'pers':
