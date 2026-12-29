@@ -17,6 +17,8 @@ Adresse: https://mmikulik1969.github.io/Familienkueche/
 | `sw.js`, `manifest.webmanifest` | Installierbar auf dem Startbildschirm, offline mit zuletzt geladenem Stand |
 
 Im Plan melden sich Familienmitglieder für den Abend an oder ab; daraus ergibt sich die Personenzahl der geplanten Gerichte (von Hand überschreibbar).
+Im Plan schlägt „Wochenplan vorschlagen" die freien Abende der Woche vor (Vorrat, Abstand zum letzten Kochen, Abwechslung; rechnet lokal, ohne Claude).
+Im Rezept startet „Kochen" den Kochmodus: große Schritte, Zutaten für die gewählte Personenzahl, Timer aus den Zeitangaben, Bildschirm bleibt an (Wake Lock, wo der Browser es erlaubt).
 Der Reiter „Verlauf" zeigt vergangene Mahlzeiten aus dem Plan (mit Suche, Zeitraum, Häufigkeit und „Länger nicht gekocht").
 Es gibt keinen eigenen Server. Die Daten liegen in OneDrive im Ordner `Familienkueche`
 (`daten.json` und `foto-*.jpg`).

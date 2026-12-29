@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION='2026-11-17 n';
+const APP_VERSION='2026-12-29 o';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -272,7 +272,8 @@ function planView(){
   ${attCard()}
   <div class="weeknav"><button class="arrow" data-act="week" data-d="-1" aria-label="Vorige Woche">‹</button>
   <div style="text-align:center"><h2 style="font-size:1.1rem">${UI.week===0?'Diese Woche':UI.week===1?'Nächste Woche':UI.week===-1?'Letzte Woche':'Woche ab '+fmtDay(mon)}</h2><div class="small muted">${fmtDay(mon)} – ${fmtDay(sun)}</div></div>
-  <button class="arrow" data-act="week" data-d="1" aria-label="Nächste Woche">›</button></div><div style="height:12px"></div>`;
+  <button class="arrow" data-act="week" data-d="1" aria-label="Nächste Woche">›</button></div>
+  <div class="acts" style="margin:12px 0"><button class="btn sm" data-act="propose">Wochenplan vorschlagen</button></div>`;
   for(let i=0;i<7;i++){
     const d=addDays(mon,i),k=iso(d),es=S.plan.filter(e=>e.date===k);
     h+=`<section class="card day${k===TODAY?' today':''}"><div class="day-h"><b>${fmtDay(d)}</b>${k===TODAY?'<span class="tag">Heute</span>':''}<button class="add" data-act="addPlan" data-id="${k}" aria-label="Gericht planen am ${fmtDay(d)}">+</button></div>`;
@@ -402,7 +403,7 @@ function detailSheet(){
     const pill=p?(p.level===2?'<span class="pill good">da</span>':p.level===1?'<span class="pill warm">wenig</span>':'<span class="pill bad">leer</span>'):'<span class="pill bad">fehlt</span>';
     return `<li><span class="a">${fmtAmt(a,u)}</span><span class="t">${esc(g.name)}</span>${pill}</li>`}).join('')}</ul>
   ${r.steps.length?`<h3 style="margin-top:16px">Zubereitung</h3><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:''}
-  <div class="acts"><button class="btn" data-act="planThis">Einplanen</button><button class="btn quiet" data-act="cooked">Gekocht</button><button class="btn ghost" data-act="editRecipe">Bearbeiten</button></div>`;
+  <div class="acts"><button class="btn" data-act="kmStart">Kochen</button><button class="btn quiet" data-act="planThis">Einplanen</button><button class="btn quiet" data-act="cooked">Gekocht</button><button class="btn ghost" data-act="editRecipe">Bearbeiten</button></div>`;
   sheet(body,r.title);
 }
 function planSheet(date,rid,persons){
@@ -572,6 +573,133 @@ function shareSheet(){
   <a class="btn" id="sh-wa" target="_blank" rel="noopener">WhatsApp</a><a class="btn quiet" id="sh-mail">E-Mail</a><a class="btn quiet" id="sh-sms">SMS</a>
   <button class="btn ghost" data-act="copyList">Kopieren</button></div>`,'Einkaufsliste senden');
   setShareLinks();
+}
+
+/* ---------- Wochenplan-Vorschlag ---------- */
+const TYPE_LABEL={fleisch:'Fleisch',fisch:'Fisch',veggie:'Vegetarisch','süß':'Süßspeise'};
+function rtype(r){
+  const names=r.ing.map(g=>g.name).join(' ').toLowerCase(), meta=(r.tags.join(' ')+' '+r.title).toLowerCase();
+  if(/süß|dessert|kuchen|schmarrn|palatschinke|pudding|auflauf.*(apfel|marille)/.test(meta))return 'süß';
+  if(/fisch|lachs|forelle|thunfisch|garnele|scholle|kabeljau|seelachs|zander|saibling/.test(names+' '+meta))return 'fisch';
+  if(r.ing.some(g=>guess(g.name)==='Fleisch & Fisch'))return 'fleisch';
+  return 'veggie';
+}
+function daysSince(rid){
+  let last=''; for(const e of S.plan)if(e.rid===rid&&e.date<=TODAY&&e.date>last)last=e.date;
+  return last?Math.round((parseIso(TODAY)-parseIso(last))/864e5):Infinity;
+}
+const hash=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
+let PROP=[],PSEED=0,PWEEK=null;
+function weekBounds(){const mon=addDays(NOW,-((NOW.getDay()+6)%7)+UI.week*7);return {from:iso(mon),to:iso(addDays(mon,6)),mon}}
+function scoreR(r,k,chosen,seed){
+  const t=rtype(r), c=covOf(r), ds=daysSince(r.id), types=chosen.map(x=>rtype(rec(x.rid))).filter(Boolean);
+  const near=d=>{const x=chosen.find(y=>y.date===iso(addDays(parseIso(k),d)));return x?rtype(rec(x.rid)):''};
+  let s=3*(c.t?c.h/c.t:0);
+  s+=ds===Infinity?4:Math.min(ds,60)/15;
+  if(ds<=7)s-=6;
+  if(chosen.some(x=>x.rid===r.id))s-=20;
+  if(t===near(-1)||t===near(1))s-=3;
+  if(t==='fleisch'&&types.filter(x=>x==='fleisch').length>=2)s-=4;
+  if(t==='süß')s-=types.includes('süß')?6:1.5;
+  if(t==='fisch'&&!types.includes('fisch'))s+=2;
+  if(t==='veggie'&&types.filter(x=>x==='veggie').length<2)s+=1.5;
+  return s+(hash(r.id+':'+seed)%1000)/1000*0.8;
+}
+function pickFor(k,others,exclude,seed){
+  const {from,to}=weekBounds();
+  const chosen=[...S.plan.filter(e=>e.slot==='Abend'&&e.date>=from&&e.date<=to&&rec(e.rid)),...others];
+  let best=null,bs=-1e9;
+  for(const r of S.recipes){if(exclude.has(r.id))continue;const s=scoreR(r,k,chosen,seed);if(s>bs){bs=s;best=r}}
+  return best;
+}
+function proposeWeek(){
+  if(S.recipes.length<3){toast('Lege zuerst mindestens drei Rezepte an.');return}
+  const {from,mon}=weekBounds(), days=[];
+  for(let i=0;i<7;i++){const k=iso(addDays(mon,i));if(k>=TODAY&&!S.plan.some(e=>e.date===k&&e.slot==='Abend'))days.push(k)}
+  if(!days.length){toast('In dieser Woche ist jeder kommende Abend schon geplant.');return}
+  PSEED++; PROP=[];
+  for(const k of days){const r=pickFor(k,PROP,new Set(),PSEED);if(r)PROP.push({date:k,rid:r.id,on:true,tried:new Set([r.id])})}
+  proposalSheet();
+}
+function whyR(r,k){
+  const c=covOf(r),ds=daysSince(r.id),w=[];
+  if(c.t&&c.h/c.t>=0.8)w.push('fast alles im Vorrat'); else if(c.t&&c.h/c.t>=0.5)w.push('vieles im Vorrat');
+  if(ds===Infinity)w.push('noch nie gekocht'); else if(ds>=30)w.push('seit '+ds+' Tagen nicht gekocht');
+  const t=rtype(r); if(t==='fisch')w.push('Fisch für Abwechslung'); else if(t==='veggie')w.push('vegetarisch');
+  return w.slice(0,2).join(' · ')||TYPE_LABEL[t];
+}
+function proposalSheet(){
+  const on=PROP.filter(p=>p.on), miss=new Set();
+  on.forEach(p=>pantryScore(rec(p.rid)).miss.forEach(n=>miss.add(stem(n))));
+  sheet(`<p class="muted small" style="margin-top:0">Vorschlag für die freien Abende dieser Woche. Er berücksichtigt den Vorrat, wie lange ein Gericht her ist, Abwechslung bei Fleisch, Fisch, Vegetarischem und Süßem sowie bereits geplante Abende. Berechnet wird er in der App, ohne Claude.</p>
+  ${PROP.map((p,i)=>{const r=rec(p.rid),d=parseIso(p.date),n=attCount(p.date,'Abend')??S.household;
+    return `<div class="card prop-row${p.on?'':' off'}"><button class="box${p.on?' on':''}" data-act="propTog" data-id="${i}" aria-label="${p.on?'Abwählen':'Auswählen'}">${p.on?'✓':''}</button>
+    <div class="mt"><span class="slot">${fmtDay(d)} · ${n} Pers.</span><button class="name" data-act="open" data-id="${r.id}" data-p="${n}">${esc(r.title)}</button><span class="small muted">${esc(whyR(r,p.date))}</span></div>
+    <button class="btn sm quiet" data-act="propSwap" data-id="${i}">Tauschen</button></div>`}).join('')}
+  <p class="small muted" style="margin:10px 0 0">${on.length?`Dazu zu kaufen: ${miss.size} ${miss.size===1?'Zutat':'Zutaten'} (Salz, Pfeffer und Wasser nicht gezählt).`:'Kein Abend ausgewählt.'}</p>
+  <div class="acts"><button class="btn" data-act="propApply"${on.length?'':' disabled'}>${on.length} ${on.length===1?'Abend':'Abende'} einplanen</button><button class="btn ghost" data-act="propAgain">Neu vorschlagen</button></div>`,'Wochenplan-Vorschlag');
+}
+
+/* ---------- Kochmodus ---------- */
+let K=null,WL=null,KTI=null,AC=null;
+const fmtMin=m=>m>=60?String(m/60).replace('.',',')+' Std.':String(m).replace('.',',')+' Min.';
+function stepMinutes(t){
+  const out=[],re=/(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*(Minuten|Minute|Min\.?|Stunden|Stunde|Std\.?)(?![a-zäöüß])/gi;let m;
+  while((m=re.exec(t))){const n=parseFloat((m[2]||m[1]).replace(',','.')),mins=/^s/i.test(m[3])?n*60:n;if(mins>0&&mins<=600&&!out.includes(mins))out.push(mins)}
+  return out;
+}
+async function wakeOn(){try{if(navigator.wakeLock&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch(e){}}
+function beep(){
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    [0,.35,.7].forEach(t=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.25,AC.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+t+.25);o.start(AC.currentTime+t);o.stop(AC.currentTime+t+.3)})}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([300,120,300,120,300])}catch(e){}
+}
+function startKm(rid,persons){
+  const r=rec(rid); if(!r)return;
+  K={rid,persons,i:0,tab:r.steps.length?'steps':'ing',done:{},timers:[]};
+  closeSheet(); $('#km').hidden=false; document.body.classList.add('lock');
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+  wakeOn(); clearInterval(KTI); KTI=setInterval(tickKm,1000); paintKm();
+}
+function closeKm(){
+  clearInterval(KTI);K=null;$('#km').hidden=true;$('#km').innerHTML='';
+  if($('#sheet').hidden)document.body.classList.remove('lock');
+  try{WL&&WL.release()}catch(e){} WL=null;
+}
+function finishKm(){
+  const rid=K.rid,r=rec(rid); closeKm();
+  if(r&&r.ing.some(g=>findPantry(g.name))){C={rid,ch:{}};cookedSheet()} else toast('Guten Appetit!');
+}
+function paintKm(){
+  const r=rec(K.rid); if(!r){closeKm();return}
+  const n=r.steps.length,f=K.persons/r.servings; let body;
+  if(K.tab==='ing'){
+    body=`<div class="km-pers"><span>Für</span><span class="pers"><button data-act="kmPers" data-d="-1" aria-label="Weniger">−</button><b>${K.persons}</b>Pers.<button data-act="kmPers" data-d="1" aria-label="Mehr">+</button></span></div>
+    <ul class="km-ing">${r.ing.map((g,i)=>{const [a,u]=norm(g.amount==null?null:g.amount*f,g.unit);
+      return `<li><button class="km-li${K.done[i]?' done':''}" data-act="kmTick" data-id="${i}"><span class="box">${K.done[i]?'✓':''}</span><span class="a">${fmtAmt(a,u)}</span><span>${esc(g.name)}</span></button></li>`}).join('')}</ul>`;
+  }else if(!n)body='<p class="km-step muted">Zu diesem Rezept sind keine Zubereitungsschritte gespeichert. Im Reiter „Zutaten" stehen die Mengen.</p>';
+  else{const s=r.steps[K.i];
+    body=`<div class="km-count">Schritt ${K.i+1} von ${n}</div><p class="km-step">${esc(s)}</p>
+    <div class="km-tb">${stepMinutes(s).map(m=>`<button class="btn quiet" data-act="kmTimer" data-m="${m}">⏱ ${fmtMin(m)} starten</button>`).join('')}</div>`}
+  $('#km').innerHTML=`<div class="km-top"><button class="x" data-act="kmClose" aria-label="Kochmodus beenden">×</button><b class="km-title">${esc(r.title)}</b>
+    <span class="seg2"><button class="${K.tab==='steps'?'on':''}" data-act="kmTab" data-id="steps">Schritte</button><button class="${K.tab==='ing'?'on':''}" data-act="kmTab" data-id="ing">Zutaten</button></span></div>
+  <div id="kmtimers" class="km-timers"></div><div class="km-body">${body}</div>
+  <div class="km-nav">${K.tab==='steps'&&n?`<button class="btn quiet" data-act="kmPrev"${K.i===0?' disabled':''}>Zurück</button><button class="btn" data-act="kmNext">${K.i===n-1?'Fertig':'Weiter'}</button>`:`<button class="btn" data-act="kmClose">Kochmodus beenden</button>`}</div>`;
+  paintTimers();
+}
+function paintTimers(){
+  const el=$('#kmtimers'); if(!el||!K)return; const now=Date.now();
+  el.innerHTML=K.timers.map(t=>{const left=Math.max(0,Math.ceil((t.end-now)/1000)),m=Math.floor(left/60),s=String(left%60).padStart(2,'0');
+    return `<div class="km-timer${left===0?' fired':''}"><span>${esc(t.label)}</span><b>${left===0?'Abgelaufen':m+':'+s}</b><button class="btn sm${left===0?'':' quiet'}" data-act="kmTimerStop" data-id="${t.id}">${left===0?'OK':'Stopp'}</button></div>`}).join('');
+}
+function tickKm(){
+  if(!K)return; const now=Date.now();
+  K.timers.forEach(t=>{if(!t.fired&&now>=t.end){t.fired=true;beep()}});
+  paintTimers();
+}
+function startTimer(min){
+  K.timers.push({id:uid(),label:fmtMin(min)+' · Schritt '+(K.i+1),end:Date.now()+min*60000,fired:false});
+  paintTimers(); try{AC&&AC.state==='suspended'&&AC.resume()}catch(e){}
 }
 
 /* ---------- Wo einkaufen? Geschäfte in der Nähe und Wochenangebote ---------- */
@@ -852,6 +980,23 @@ document.addEventListener('click',async e=>{
     case 'close':closeSheet();break;
     case 'week':UI.week+=d;render();break;
     case 'hrange':UI.hrange=d;render();break;
+    case 'propose':proposeWeek();break;
+    case 'propTog':PROP[+id].on=!PROP[+id].on;proposalSheet();break;
+    case 'propSwap':{const p=PROP[+id],o=PROP.filter((_,j)=>j!==+id),r=pickFor(p.date,o,p.tried,PSEED+1+(+id));
+      if(!r){toast('Kein weiteres Gericht verfügbar.');break}p.rid=r.id;p.tried.add(r.id);proposalSheet();break}
+    case 'propAgain':{PSEED++;const days=PROP.map(p=>p.date);PROP=[];for(const k of days){const r=pickFor(k,PROP,new Set(),PSEED);if(r)PROP.push({date:k,rid:r.id,on:true,tried:new Set([r.id])})}proposalSheet();break}
+    case 'propApply':{const on=PROP.filter(p=>p.on);
+      on.forEach(p=>S.plan.push({id:uid(),date:p.date,slot:'Abend',rid:p.rid,title:rec(p.rid)?.title||'',persons:attCount(p.date,'Abend')??S.household,manual:false}));
+      closeSheet();UI.tab='plan';commit();toast(on.length+(on.length===1?' Abend eingeplant.':' Abende eingeplant.'));break}
+    case 'kmStart':startKm(D.rid,D.persons);break;
+    case 'kmClose':closeKm();break;
+    case 'kmTab':K.tab=id;paintKm();break;
+    case 'kmPrev':if(K.i>0){K.i--;paintKm()}break;
+    case 'kmNext':{const n=rec(K.rid).steps.length;if(K.i<n-1){K.i++;paintKm()}else finishKm();break}
+    case 'kmTick':K.done[id]=!K.done[id];paintKm();break;
+    case 'kmPers':K.persons=Math.min(30,Math.max(1,K.persons+d));paintKm();break;
+    case 'kmTimer':startTimer(+t.dataset.m);break;
+    case 'kmTimerStop':K.timers=K.timers.filter(x=>x.id!==id);paintTimers();break;
     case 'members':membersSheet();break;
     case 'iam':setMe(id);membersSheet();render();break;
     case 'memDel':S.members=S.members.filter(m=>m.id!==id);commit();membersSheet();break;
@@ -965,6 +1110,16 @@ document.addEventListener('submit',e=>{
   if(f==='addMember'){const n=$('#mn').value.trim();if(!n)return;const m={id:uid(),name:n};S.members.push(m);if(!getMe()&&S.members.length===1)setMe(m.id);commit();membersSheet();$('#mn').focus()}
   if(f==='addExtra'){const g=parseLine($('#xn').value);if(!g)return;S.extras.push({id:uid(),name:g.name,amount:g.amount,unit:g.unit,cat:guess(g.name)});commit();$('#xn').focus()}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='sq')doSearch();if(e.key==='Enter'&&e.target.id==='url')doUrl()});
+let TX=0,TY=0;
+document.addEventListener('touchstart',e=>{if(K&&e.target.closest('#km')){TX=e.touches[0].clientX;TY=e.touches[0].clientY}},{passive:true});
+document.addEventListener('touchend',e=>{
+  if(!K||K.tab!=='steps'||!e.target.closest('#km'))return;
+  const dx=e.changedTouches[0].clientX-TX,dy=e.changedTouches[0].clientY-TY;
+  if(Math.abs(dx)>70&&Math.abs(dy)<50){const n=rec(K.rid)?.steps.length||0;if(dx<0&&K.i<n-1){K.i++;paintKm()}else if(dx>0&&K.i>0){K.i--;paintKm()}}
+},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(K&&!document.hidden){wakeOn();tickKm()}});
+document.addEventListener('keydown',e=>{
+  if(K){if(e.key==='Escape')closeKm();else if(e.key==='ArrowRight'&&K.tab==='steps'){const n=rec(K.rid).steps.length;if(K.i<n-1){K.i++;paintKm()}}else if(e.key==='ArrowLeft'&&K.i>0&&K.tab==='steps'){K.i--;paintKm()}return}
+  if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='sq')doSearch();if(e.key==='Enter'&&e.target.id==='url')doUrl()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 start();
