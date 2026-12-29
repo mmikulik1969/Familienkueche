@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION='2026-12-30 p';
+const APP_VERSION='2026-12-30 q';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -267,7 +267,7 @@ function stepper(id,v){return `<span class="pers"><button data-act="pers" data-i
 
 function planView(){
   const mon=addDays(NOW,-((NOW.getDay()+6)%7)+UI.week*7), sun=addDays(mon,6);
-  let h=`<div class="card hh"><div><b>Standard</b><div class="small muted">Für neue Mahlzeiten vorgewählt</div></div>${stepper('household',S.household)}</div>
+  let h=tipsCard()+`<div class="card hh"><div><b>Standard</b><div class="small muted">Für neue Mahlzeiten vorgewählt</div></div>${stepper('household',S.household)}</div>
   <div class="card hh"><div><b>Ausgewogen essen?</b><div class="small muted">Einschätzung und Vorschläge nach eurem Plan</div></div><button class="btn sm" data-act="balance">Vorschläge</button></div>
   ${attCard()}
   <div class="weeknav"><button class="arrow" data-act="week" data-d="-1" aria-label="Vorige Woche">‹</button>
@@ -486,7 +486,7 @@ function settingsSheet(link){
   <p class="small muted">Für Foto-Auslesen, Rezeptsuche im Netz und Vorschläge. Der Schlüssel bleibt nur auf diesem Gerät.</p>
   ${AI.has()?`<p class="small">Schlüssel gespeichert (endet auf …${esc(AI.get().slice(-4))}).</p><div class="acts"><button class="btn quiet sm" data-act="testKey">Testen</button><button class="btn danger sm" data-act="delKey">Entfernen</button></div>`
     :`<input type="password" id="akey" placeholder="sk-ant-…" autocomplete="off" aria-label="Claude-Schlüssel"><div class="acts"><button class="btn quiet sm" data-act="saveKey">Speichern</button><button class="btn ghost sm" data-act="keyHelp">Wo bekomme ich den?</button></div>`}
-  <div class="acts" style="margin-top:24px"><button class="btn danger" data-act="logout">Abmelden</button><button class="btn ghost" data-act="syncNow">Jetzt abgleichen</button><button class="btn ghost" data-act="diag">Verbindung prüfen</button><button class="btn ghost" data-act="update">App aktualisieren</button><button class="btn ghost" data-act="backups">Sicherungen</button></div>
+  <div class="acts" style="margin-top:24px"><button class="btn danger" data-act="logout">Abmelden</button><button class="btn ghost" data-act="syncNow">Jetzt abgleichen</button><button class="btn ghost" data-act="diag">Verbindung prüfen</button><button class="btn ghost" data-act="update">App aktualisieren</button><button class="btn ghost" data-act="backups">Sicherungen</button><button class="btn ghost" data-act="help">Hilfe</button></div>
   <p class="small muted">Version ${APP_VERSION}</p>`,'Einstellungen');
 }
 function importSheet(){
@@ -1031,6 +1031,52 @@ function paintBook(){
 }
 function readBook(){BOOK.title=($('#bt')?.value||'').trim()||'Unser Rezeptbuch';BOOK.photos=!!$('#bphotos')?.checked;return bookRecipes()}
 
+/* ---------- Hilfe, Erste Schritte ---------- */
+function helpSheet(){
+  const D=(t,b)=>`<details class="card cov-d"><summary>${t}</summary><div class="small help-b">${b}</div></details>`;
+  sheet(
+   D('Erste Schritte (ca. 10 Minuten)',`<ol class="steps"><li>Mit einem <b>privaten Microsoft-Konto</b> anmelden (kostenlos, z. B. outlook.com).</li>
+     <li>Die <b>erste Person</b> tippt „Ordner anlegen". Das legt den Ordner „Familienkueche" in ihrem OneDrive an.</li>
+     <li>Im Plan auf „Einrichten" tippen, die <b>Familienmitglieder</b> eintragen und bei sich „Das bin ich" wählen.</li>
+     <li>Über ⋮ → „Link erzeugen" den <b>Einladungslink</b> erzeugen und an die Familie schicken.</li>
+     <li>Alle anderen öffnen die App, melden sich an und fügen den Link bei „Ich habe einen Link" ein.</li>
+     <li>Am Handy <b>zum Startbildschirm hinzufügen</b>: iPhone in Safari über „Teilen", Android im Chrome-Menü.</li>
+     <li>Die ersten <b>Rezepte</b> und den <b>Vorrat</b> eintragen.</li></ol>`)+
+   D('Familie einladen und beitreten',`<p>Wer den Link kennt, kann Rezepte, Vorrat und Fotos lesen und ändern. Gebt ihn nur in der Familie weiter. In OneDrive lässt er sich beim Ordner unter „Teilen verwalten" jederzeit widerrufen.</p>
+     <p>Jede Person braucht ein eigenes privates Microsoft-Konto. Kinder ohne Handy legt ihr einfach als Familienmitglied an.</p>`)+
+   D('Rezepte erfassen',`<p>Rezepte → „+ Rezept". Es gibt vier Wege:</p><ul><li><b>Foto aus dem Kochbuch</b> (mit Claude)</li><li><b>Link</b> von einer Webseite (mit Claude)</li><li><b>Im Netz suchen</b> (mit Claude)</li><li><b>Von Hand</b>: Zutaten eine pro Zeile, z. B. „500 g Mehl"</li></ul>
+     <p>Alles wird vor dem Speichern angezeigt. Bitte Mengen kurz prüfen.</p>`)+
+   D('Planen, anmelden und einkaufen',`<ul><li><b>Plan:</b> Mit dem + am Tag ein Gericht einplanen, oder „Wochenplan vorschlagen".</li>
+     <li><b>Abendessen:</b> Jede Person meldet sich in der Karte „Wer ist dabei?" an oder ab. Die Personenzahl und die Mengen passen sich an.</li>
+     <li><b>Vorrat:</b> Pro Artikel „Da", „Wenig" oder „Leer". Grob genügt.</li>
+     <li><b>Einkauf:</b> Die Liste enthält nur, was laut Vorrat fehlt. Abhaken, dann „In den Vorrat übernehmen". Mit „Liste senden" geht sie per WhatsApp, E-Mail oder SMS raus.</li>
+     <li><b>Kochen:</b> Im Rezept „Kochen" öffnet den Kochmodus mit Schritten und Timern.</li>
+     <li><b>Verlauf:</b> Zeigt, was ihr wann gegessen habt, auch zum Nachtragen.</li></ul>`)+
+   D('Claude-Funktionen und Kosten',`<p>Foto-Auslesen, Rezepte per Link, Rezeptsuche, Vorschläge und Wochenangebote nutzen Claude. Das ist <b>optional</b>. Ohne Zugang funktioniert alles andere.</p>
+     <p>Dafür braucht jedes Gerät einmal einen <b>eigenen Schlüssel</b> von console.anthropic.com. Die Kosten laufen über das Anthropic-Konto, setzt dort ein <b>Monatslimit</b>. Den Schlüssel gebt ihr nur in der App ein (⋮ → Claude-Zugang) und schickt ihn nie an andere.</p>`)+
+   D('Daten, Sicherung und Datenschutz',`<ul><li>Alle Daten liegen im OneDrive-Ordner „Familienkueche" eurer Familie. Es gibt keinen Server dahinter.</li>
+     <li>Einmal pro Woche legt die App eine <b>Sicherung</b> ab. Unter ⋮ → „Sicherungen" lässt sich ein früherer Stand wiederherstellen.</li>
+     <li>Der Standort für „Wo einkaufen?" bleibt auf dem Gerät. Beim Suchen geht er an OpenStreetMap.</li>
+     <li>Nur wenn ihr Claude-Funktionen nutzt, gehen die dafür nötigen Inhalte an Anthropic.</li></ul>`)+
+   D('Wenn etwas nicht klappt',`<ul><li>Oben rechts steht, ob gespeichert wurde („Gespeichert", „Offline").</li>
+     <li>Neue Version holen: ⋮ → „App aktualisieren".</li>
+     <li>Verbindung testen: ⋮ → „Verbindung prüfen".</li>
+     <li>Anmeldung hängt: Im Anmeldebild „Anmeldung zurücksetzen".</li></ul>`)+
+   `<div class="acts"><a class="btn quiet" href="merkblatt.html" target="_blank" rel="noopener">Merkblatt zum Ausdrucken</a></div>`,
+   'Hilfe und Anleitung');
+}
+const tipsOff=()=>{try{return localStorage.getItem('fk.tipsoff')==='1'}catch(e){return false}};
+function tipsCard(){
+  if(tipsOff())return '';
+  let inv=false; try{inv=localStorage.getItem('fk.invited')==='1'}catch(e){}
+  inv=inv||Cloud.loc()?.own===false;
+  const items=[[S.recipes.length>0,'Erstes Rezept anlegen','rec'],[S.pantry.length>0,'Vorrat eintragen','pan'],[S.members.length>0,'Familienmitglieder anlegen','members'],[inv,'Familie einladen (⋮ → Link erzeugen)','settings'],[S.plan.length>0,'Ein Gericht einplanen','plan']];
+  if(items.every(x=>x[0]))return '';
+  return `<div class="card tips"><div class="att-h"><b>Erste Schritte</b><button class="linkbtn" data-act="tipsOff">Ausblenden</button></div>
+    ${items.map(([ok,t,act])=>`<button class="tip${ok?' ok':''}" data-act="tip" data-id="${act}"><span class="box">${ok?'✓':''}</span><span>${esc(t)}</span></button>`).join('')}
+    <button class="linkbtn small" data-act="help" style="margin-top:6px">Anleitung ansehen</button></div>`;
+}
+
 /* ---------- Anmeldung und Start ---------- */
 function gate(html){
   $('#tabnav').hidden=true; $('#gear').hidden=true; setSync('',false);
@@ -1038,10 +1084,25 @@ function gate(html){
 }
 const gateErr=m=>`<div class="err" role="alert">${esc(m)}</div>`;
 function loginGate(err){
-  gate(`<div class="card"><h2>Willkommen</h2><p class="muted">Melde dich mit deinem privaten Microsoft-Konto an. Rezepte, Vorrat und Fotos liegen danach im OneDrive der Familie.</p>
-  <button class="btn" data-act="login">Mit Microsoft anmelden</button>${err?gateErr(err):''}</div>
-  <div class="acts"><button class="btn quiet sm" data-act="reset">Klappt nicht? Anmeldung zurücksetzen</button></div>
-  <p class="small muted" style="overflow-wrap:anywhere">Rücksprung-Adresse dieser App (muss in Azure genau so stehen):<br><code class="k">${esc(Cloud.redirectUri)}</code></p>`);
+  gate(`<div class="welcome">
+  <h2>Willkommen in der Familienküche</h2>
+  <p class="lead">Rezepte sammeln, die Woche planen, den Vorrat im Blick behalten und im Geschäft nur kaufen, was fehlt. Für die ganze Familie, auf Handy und Computer.</p>
+  <ul class="feat">
+    <li><b>Rezepte</b><span>aus Kochbüchern (Foto), von Webseiten (Link) oder von Hand</span></li>
+    <li><b>Wochenplan</b><span>mit Anmeldung fürs Abendessen und passender Personenzahl</span></li>
+    <li><b>Vorrat und Einkauf</b><span>die Liste enthält nur, was fehlt, und lässt sich per WhatsApp senden</span></li>
+    <li><b>Gemeinsam</b><span>alle sehen denselben Stand, auch unterwegs</span></li>
+  </ul>
+  <div class="card" style="padding:16px"><h3 style="margin-bottom:8px">So startet ihr</h3>
+    <ol class="steps small"><li>Mit einem privaten Microsoft-Konto anmelden.</li><li>Eine Person legt den Familienordner an und schickt den Einladungslink.</li><li>Alle anderen melden sich an und fügen den Link ein.</li></ol>
+    <button class="btn" data-act="login">Mit Microsoft anmelden</button>${err?gateErr(err):''}</div>
+  <p class="small muted" style="margin:14px 0"><b>Eure Daten bleiben bei euch.</b> Sie liegen im OneDrive eurer Familie, nicht auf einem fremden Server. Ihr braucht dafür ein kostenloses privates Microsoft-Konto (outlook.com, hotmail.com oder live.com). Firmen- und Schulkonten funktionieren nicht.</p>
+  <div class="acts"><a class="btn quiet sm" href="merkblatt.html" target="_blank" rel="noopener">Merkblatt zum Ausdrucken</a><button class="btn quiet sm" data-act="help">Anleitung ansehen</button></div>
+  <details class="card cov-d"><summary>Probleme beim Anmelden?</summary>
+    <p class="small muted">Wenn die Anmeldung hängt oder eine Fehlermeldung kommt, hilft meist das Zurücksetzen.</p>
+    <div class="acts" style="margin-top:0"><button class="btn quiet sm" data-act="reset">Anmeldung zurücksetzen</button></div>
+    <p class="small muted" style="overflow-wrap:anywhere">Rücksprung-Adresse dieser App:<br><code class="k">${esc(Cloud.redirectUri)}</code></p></details>
+  </div>`);
 }
 function setupGate(err){
   const a=Cloud.account();
@@ -1094,7 +1155,7 @@ document.addEventListener('click',async e=>{
     case 'settings':settingsSheet();break;
     case 'diag':{t.disabled=true;t.textContent='Prüft …';let r;try{r=await Cloud.diagnose()}catch(x){r='FEHLER '+(x.detail||x.message)}
       sheet(`<p class="small muted" style="margin-top:0">Ergebnis des Verbindungstests (Version ${APP_VERSION}). Mach bitte einen Screenshot davon.</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px">${esc(r)}</pre>`,'Verbindungstest');break}
-    case 'makeLink':try{t.disabled=true;settingsSheet(await Cloud.createLink())}catch(x){toast(errText(x));t.disabled=false}break;
+    case 'makeLink':try{t.disabled=true;const lk=await Cloud.createLink();try{localStorage.setItem('fk.invited','1')}catch(x){}settingsSheet(lk)}catch(x){toast(errText(x));t.disabled=false}break;
     case 'copyLink':copyText($('#lnk'),'Link kopiert.');break;
     case 'syncNow':closeSheet();setSync('Gleicht ab …',false);queue(()=>isDirty()?doPush().then(doPull):doPull());break;
     case 'importSheet':importSheet();break;
@@ -1105,6 +1166,10 @@ document.addEventListener('click',async e=>{
     case 'close':closeSheet();break;
     case 'week':UI.week+=d;render();break;
     case 'hrange':UI.hrange=d;render();break;
+    case 'help':helpSheet();break;
+    case 'tipsOff':try{localStorage.setItem('fk.tipsoff','1')}catch(x){}render();break;
+    case 'tip':{if(id==='rec'||id==='pan'){UI.tab=id;render()}else if(id==='members')membersSheet();else if(id==='settings')settingsSheet();
+      else if(id==='plan'){if(S.recipes.length)planSheet(TODAY,null);else toast('Lege zuerst ein Rezept an.')}break}
     case 'backups':backupSheet();break;
     case 'bkNow':{t.disabled=true;t.textContent='Sichert …';try{if(await makeBackup())toast('Sicherung erstellt.');else toast('Es gibt noch nichts zu sichern.')}catch(x){toast('Die Sicherung hat nicht geklappt.')}backupSheet();break}
     case 'bkOpen':{sheet('<p class="muted">Lädt …</p>','Sicherung');try{const txt=await Cloud.readFile(id),j=JSON.parse(txt);BK={name:id,data:normalize(j.state),raw:txt};bkDetail(false)}catch(x){toast('Die Sicherung konnte nicht gelesen werden.');backupSheet()}break}

@@ -235,3 +235,18 @@ ul.deals li{margin-bottom:6px;overflow-wrap:anywhere}
   body.printing #print{display:block}
   @page{margin:16mm}
 }
+
+.welcome h2{font-size:1.7rem;margin-bottom:8px}
+.welcome .lead{font-size:1.05rem;margin:0 0 14px}
+.feat{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+.feat li{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.feat li b{font-family:var(--f-display)}
+.feat li span{font-size:.9rem;color:var(--muted)}
+.tips{padding:12px 14px;margin-bottom:12px}
+.tip{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 0;border-top:1px solid var(--line)}
+.tip .box{flex:none;width:24px;height:24px;border-radius:7px;border:2px solid var(--muted);display:grid;place-items:center;font-weight:700}
+.tip.ok{color:var(--muted);text-decoration:line-through}
+.tip.ok .box{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.help-b{margin-top:8px}
+.help-b ul,.help-b ol{margin:6px 0;padding-left:1.2rem}
+.help-b li{margin-bottom:5px}

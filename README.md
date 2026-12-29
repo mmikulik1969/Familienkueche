@@ -26,6 +26,13 @@ Der Reiter „Verlauf" zeigt vergangene Mahlzeiten aus dem Plan (mit Suche, Zeit
 Es gibt keinen eigenen Server. Die Daten liegen in OneDrive im Ordner `Familienkueche`
 (`daten.json` und `foto-*.jpg`).
 
+## Für neue Familien
+
+Jede Familie nutzt dieselbe Adresse mit **eigenem** OneDrive-Ordner. Voraussetzung ist ein kostenloses privates Microsoft-Konto.
+- `merkblatt.html` und `Merkblatt-Familienkueche.pdf`: einseitiges Merkblatt zum Ausdrucken (mit QR-Code und Feld für die Ansprechperson).
+  Das PDF entsteht aus `merkblatt.html` (Chromium, A4); bei Änderungen am Text beide Dateien neu erzeugen.
+- In der App: Willkommensseite vor der Anmeldung, „Erste Schritte" im Plan (abhakbar, ausblendbar) und ⋮ → „Hilfe".
+
 ## Einrichtung
 
 1. **GitHub Pages:** Settings → Pages → Branch `main`, Ordner `/ (root)`.
